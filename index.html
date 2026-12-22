@@ -143,7 +143,7 @@ const HORAIRES={
 };
 // Personnes nécessaires, du lundi au dimanche
 const BESOINS={
-  Cuisine:{midi:[5,5,5,5,5,5,5],soir:[6,6,6,6,6,6,6]},
+  Cuisine:{midi:[5,5,6,5,5,5,5],soir:[6,6,6,6,6,6,6]},
   Plonge:{midi:[1,1,1,1,1,2,2],soir:[1,2,2,1,2,2,2]},
   Salle:{midi:[5,5,5,5,5,6,5],soir:[7,7,7,7,8,8,6]}
 };
@@ -156,7 +156,7 @@ const EQUIPE={
 const GROUPES=[{nom:"Cuisine",postes:["Cuisine","Plonge"]},{nom:"Salle",postes:["Salle"]}];
 /* ====================================== */
 const POSTES=Object.keys(HORAIRES),J=["Lun","Mar","Mer","Jeu","Ven","Sam","Dim"],JL=["Lundi","Mardi","Mercredi","Jeudi","Vendredi","Samedi","Dimanche"];
-const CLE="alcide-demo-public-1",$=s=>document.querySelector(s);
+const CLE="alcide-demo-public-2",$=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 const copie=o=>JSON.parse(JSON.stringify(o));
 const iso=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
@@ -200,6 +200,8 @@ function depart(){
   if(SEM0=="2026-12-21"){
     a.ferme={3:"soir",4:"tout"};e.forEach((x,i)=>{vider(a,x.id,3,"soir");vider(a,x.id,4,"tout");if(typeof a[x.id][4]=="string")a[x.id][4]=null;if(!a[x.id][4]&&i%6==1)a[x.id][4]="conge"});
   }
+  // quelques journées plus longues, pour montrer les heures supplémentaires
+  for(const id of[2,14,18])a[id].forEach(c=>{if(Array.isArray(c))c[0][1]=id==18?"18:00":"17:00"});
   const d={equipe:e,besoins:copie(BESOINS),sem:{[SEM0]:{brouillon:a,publie:copie(a)},[s1]:{brouillon:b,publie:null}},demandes:[],n:1};
   d.demandes.push({id:d.n++,type:"conge",emp:3,du:plus(s1,4),au:plus(s1,5),motif:"Mariage de ma sœur",etat:"patron"});
   // un remplacement plausible déjà accepté par un collègue
