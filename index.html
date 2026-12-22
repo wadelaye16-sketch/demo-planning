@@ -325,6 +325,42 @@ function vueEmploye(){
   ${mes.length?`<div class="bloc"><h2>Mes demandes</h2>${mes.map(d=>`<div class="carte"><h3>${d.type=="conge"?`Congé du ${fr(d.du)} au ${fr(d.au)}`:`${JL[d.j]} ${fr(plus(d.sem,d.j))}, remplacé par ${nomDe(d.avec)}`}</h3><p>${ETATS[d.etat]}</p></div>`).join("")}</div>`:""}</div>`;
 }
 
+/* PDF fabriqué dans le navigateur, une page par poste (A4 paysage) */
+const CP={"’":146,"‘":145,"“":147,"”":148,"–":150,"—":151,"œ":156,"Œ":140,"€":128};
+const ansi=t=>[...String(t)].map(c=>CP[c]?String.fromCharCode(CP[c]):c.charCodeAt(0)<256&&c.length==1?c:"?").join("");
+const LARG={" ":278,"-":333,"h":556,"/":278,"é":556,"É":667,"C":722,"P":667,"R":667,"F":611,"r":333,"s":500,"i":222,"t":278,"l":222,"m":833,"c":500};
+const largeur=(t,n)=>[...t].reduce((a,c)=>a+(LARG[c]||556),0)*n/1000;
+function pdfGroupe(g,s){
+  const w=D.sem[s].publie,pages=[],L=842,H=595,X=28,N=150,C=(L-2*X-N)/7;
+  const col=h=>[1,3,5].map(i=>(parseInt(h.slice(i,i+2),16)/255).toFixed(3)).join(" ");
+  for(const p of g.postes){
+    const tous=D.equipe.filter(e=>e.poste==p);
+    for(let k=0;k<tous.length;k+=20){
+      const eq=tous.slice(k,k+20),o=[];
+      const rect=(x,y,l,h,c)=>o.push(`${col(c)} rg ${x.toFixed(1)} ${(H-y-h).toFixed(1)} ${l.toFixed(1)} ${h.toFixed(1)} re f`);
+      const txt=(t,x,y,n,c="#171213",gras,centre)=>o.push(`BT /F${gras?2:1} ${n} Tf ${col(c)} rg ${(centre?x-largeur(t,n)/2:x).toFixed(1)} ${(H-y).toFixed(1)} Td (${ansi(t).replace(/[\\()]/g,"\\$&")}) Tj ET`);
+      for(let i=0;i*7<L;i++)for(let j=0;j<2;j++){const v=(i%2==0)+(j==0);if(v)rect(i*7,j*7,7,7,v==2?"#de5156":"#ea8b8e")}
+      txt("ALCIDE",X,44,22,"#b80f22",1);txt("Planning "+p.toLowerCase()+", "+titreSem(s).toLowerCase(),X+100,43,14,"#171213",1);
+      const y0=58;rect(X,y0,L-2*X,28,"#fdecec");
+      J.forEach((j,i)=>{const x=X+N+C*(i+.5),f=w.ferme?.[i];txt(j+" "+dt(plus(s,i)).getDate(),x,y0+(f?13:18),10,"#171213",1,1);if(f)txt(FERME[f],x,y0+23,7,"#443763",0,1)});
+      const h=Math.min(32,(H-y0-28-34)/eq.length);
+      eq.forEach((e,r)=>{const y=y0+28+r*h,l=ligne(w,e.id),t=total(l);
+        rect(X,y+h-.6,L-2*X,.6,"#e8dedd");txt(e.nom.slice(0,24),X+6,y+h/2+3.5,10,"#171213",1);if(t)txt(hm(t),X+N-36,y+h/2+3.5,8.5,"#65595a");
+        l.forEach((c,i)=>{const x=X+N+C*i+2,b=C-4,m=x+b/2,plein=(t,f,k)=>{rect(x,y+2,b,h-4.6,f);txt(t,m,y+h/2+3,9,k,0,1)};
+          if(c=="conge")plein("CP","#e4e0ee","#443763");else if(c=="ecole")plein("École","#cfe6c4","#24481a");else if(c=="present")plein("Présent","#ece7e6","#171213");
+          else if(!c||!c.length)txt(w.ferme?.[i]=="tout"?"Fermé":"Repos",m,y+h/2+3,8.5,"#75696a",0,1);
+          else c.forEach(z=>{const midi=estMidi(z),q=(h-5)/2,yy=y+2+(midi?0:q+.6);rect(x,yy,b,q,midi?"#ffdc85":"#64121f");txt(court(z),m,yy+q/2+3,Math.min(9,q-2),midi?"#452f00":"#ffffff",0,1)})})});
+      txt("Jaune : midi. Bordeaux : soir. CP : congé payé. Heures de la semaine à côté du nom, repas déduits.",X,H-14,8,"#65595a");
+      pages.push(o.join("\n"))}
+  }
+  const obj=["<</Type/Catalog/Pages 2 0 R>>",`<</Type/Pages/Count ${pages.length}/Kids[${pages.map((_,i)=>5+2*i+" 0 R").join(" ")}]>>`,...["Helvetica","Helvetica-Bold"].map(f=>`<</Type/Font/Subtype/Type1/BaseFont/${f}/Encoding/WinAnsiEncoding>>`)];
+  pages.forEach((c,i)=>obj.push(`<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${L} ${H}]/Resources<</Font<</F1 3 0 R/F2 4 0 R>>>>/Contents ${6+2*i} 0 R>>`,`<</Length ${c.length}>>stream\n${c}\nendstream`));
+  let d="%PDF-1.4\n";const pos=obj.map((x,i)=>{const n=d.length;d+=`${i+1} 0 obj\n${x}\nendobj\n`;return n}),xr=d.length;
+  d+=`xref\n0 ${obj.length+1}\n0000000000 65535 f \n${pos.map(n=>String(n).padStart(10,"0")+" 00000 n \n").join("")}trailer<</Size ${obj.length+1}/Root 1 0 R>>\nstartxref\n${xr}\n%%EOF`;
+  return new File([Uint8Array.from(d,c=>c.charCodeAt(0))],`Planning-${g.nom.toLowerCase()}-${s}.pdf`,{type:"application/pdf"});
+}
+function telecharge(f){const a=document.createElement("a");a.href=URL.createObjectURL(f);a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
+
 const dlg=$("#dlg");
 const ouvre=h=>{dlg.innerHTML=h;if(!dlg.open)dlg.showModal()};
 const pied=t=>`<p class="err" role="alert"></p><div class="fin"><button type="button" class="b" data-a="ferme">Annuler</button><button class="b p">${t}</button></div>`;
@@ -372,9 +408,12 @@ const A={
       D.sem[sem]={brouillon:w,publie:D.sem[sem]?.publie||null};sauve();dlg.close();dessine();info("Semaine copiée.")};
     if(!D.sem[sem])return fais();
     ouvre(`<form><h2>Remplacer cette semaine ?</h2><p>Le planning affiché sera remplacé par celui de la semaine d’avant.</p>${pied("Remplacer")}</form>`);dlg.querySelector("form").onsubmit=e=>{e.preventDefault();fais()}},
-  publier:()=>{const S=D.sem[sem],maj=!!S.publie;S.publie=copie(S.brouillon);sauve();dessine();
-    const msg=g=>`Bonjour à tous, le planning ${g.nom.toLowerCase()} ${titreSem(sem).toLowerCase()} est ${maj?"mis à jour":"en ligne"}. Consultez vos horaires ici : [lien du site]`;
-    ouvre(`<form method="dialog"><h2>Planning publié</h2><p>Préviens chaque groupe WhatsApp :</p>${GROUPES.map(g=>`<div class="groupe"><h3>Groupe ${g.nom}</h3><p>${g.postes.join(" et ")}</p><pre>${esc(msg(g))}</pre><a class="b p" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(msg(g))}">Envoyer au groupe ${g.nom}</a></div>`).join("")}<div class="fin"><button class="b">Fermer</button></div></form>`)},
+  publier:()=>{const S=D.sem[sem];S.publie=copie(S.brouillon);sauve();dessine();
+    ouvre(`<form method="dialog"><h2>Planning publié</h2><p>Envoie le PDF dans chaque groupe WhatsApp :</p>${GROUPES.map((g,i)=>`<div class="groupe"><h3>Groupe ${g.nom}</h3><p>PDF : ${g.postes.join(" et ").toLowerCase()}</p><button type="button" class="b p" data-a="envoyer" data-v="${i}">Envoyer le PDF au groupe ${g.nom}</button><button type="button" class="b" data-a="telecharger" data-v="${i}">Télécharger le PDF</button></div>`).join("")}<p id="aide" role="status"></p><div class="fin"><button class="b">Fermer</button></div></form>`)},
+  telecharger:v=>{telecharge(pdfGroupe(GROUPES[v],sem));$("#aide").textContent="PDF téléchargé."},
+  envoyer:async v=>{const g=GROUPES[v],f=pdfGroupe(g,sem);
+    if(navigator.canShare?.({files:[f]})){try{await navigator.share({files:[f]});return}catch(e){if(e.name=="AbortError")return}}
+    telecharge(f);$("#aide").textContent=`PDF téléchargé. Ouvre WhatsApp et ajoute-le dans le groupe ${g.nom}.`},
   imprimer:()=>print(),
   fermer:v=>{const w=D.sem[sem].brouillon,q=w.ferme?.[v]||"";
     ouvre(`<form><h2>${JL[v]} ${fr(plus(sem,+v))}</h2><label>Ouverture du restaurant<select>${Object.keys(FERME).map(k=>`<option value="${k}" ${k==q?"selected":""}>${FERME[k]}</option>`).join("")}</select></label><p>Les services prévus pendant une fermeture passent en repos.</p>${pied("Enregistrer")}</form>`);
