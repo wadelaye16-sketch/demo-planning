@@ -66,6 +66,12 @@ thead .nom{z-index:4}
 .c .plein,.c .k,.c .rep{grid-row:1/3}
 .c .rep{color:#75696a}
 .jours{display:none}
+.fils{display:grid;grid-template-columns:300px 1fr;gap:16px;align-items:start}.fils.seul{grid-template-columns:1fr;max-width:480px}
+.fil{display:grid;grid-template-columns:1fr auto;gap:2px 8px;width:100%;text-align:left;border:0;border-bottom:1px solid var(--trait);background:#fff;padding:12px 14px}.fil:hover,.fil[aria-current=true]{background:var(--vert2)}
+.fil small{color:var(--gris)}.fil>span:not(.nb){color:var(--gris);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bulles{display:flex;flex-direction:column;gap:8px;max-height:52vh;overflow:auto;padding:14px 0}
+.bulle{max-width:82%;padding:9px 13px;border-radius:14px;background:#f0eae9;align-self:flex-start;white-space:pre-wrap;overflow-wrap:anywhere}.bulle.moi{align-self:flex-end;background:var(--vert);color:#fff}.bulle small{display:block;font-size:12px;margin-top:2px}
+.ecrire{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end}.ecrire textarea{font:inherit;color:inherit;border:1px solid #cfc0bf;border-radius:10px;padding:8px 10px;resize:vertical;min-width:0;width:100%}
 .vide{padding:50px 20px;text-align:center}
 .vide p{color:var(--gris);margin:6px 0 16px}
 .liste{display:grid;gap:10px;max-width:760px}
@@ -99,6 +105,8 @@ pre{white-space:pre-wrap;background:var(--fond);padding:12px;border-radius:8px;f
 #info{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--encre);color:#fff;padding:11px 18px;border-radius:9px;max-width:calc(100vw - 24px)}
 #info:empty{display:none}
 @media(max-width:760px){
+ .fils{grid-template-columns:1fr}.fils .retour{display:inline-block}.fils.ouvert>.cadre{display:none}
+ .onglets{gap:11px;overflow-x:auto}.onglets button{font-size:13.5px;white-space:nowrap}.onglets .nb{padding:1px 5px;margin-left:3px;font-size:11px}
  .haut{padding:12px 16px}.haut h1 b{font-size:28px}main{padding:14px 16px 60px}
  .role{width:100%}.role button{flex:1}
  .barre .pousse{margin-left:0}
@@ -110,7 +118,7 @@ pre{white-space:pre-wrap;background:var(--fond);padding:12px;border-radius:8px;f
  .nom{min-width:0;width:52%}
  .ligne{grid-template-columns:1fr 1fr}
 }
-.pr{display:none}
+.pr{display:none}@media(min-width:761px){.retour{display:none}}
 .groupe{display:grid;gap:6px;border-top:1px solid var(--trait);padding-top:12px}.groupe p{color:var(--gris);font-size:14px}.groupe pre{font-size:14px}.groupe .b{text-decoration:none;text-align:center}
 .plus{background:#fff1c9;color:#5b4300!important;border-radius:4px;padding:1px 5px}.heures{max-height:none}.heures td,.heures thead th{padding:8px 12px;font-variant-numeric:tabular-nums;white-space:nowrap}.heures tfoot *{font-weight:650}
 @media print{
@@ -202,7 +210,7 @@ function depart(){
   }
   // quelques journées plus longues, pour montrer les heures supplémentaires
   for(const id of[2,14,18])a[id].forEach(c=>{if(Array.isArray(c))c[0][1]=id==18?"18:00":"17:00"});
-  const d={equipe:e,besoins:copie(BESOINS),sem:{[SEM0]:{brouillon:a,publie:copie(a)},[s1]:{brouillon:b,publie:null}},demandes:[],n:1};
+  const d={equipe:e,besoins:copie(BESOINS),sem:{[SEM0]:{brouillon:a,publie:copie(a)},[s1]:{brouillon:b,publie:null}},demandes:[],messages:exemples(),n:1};
   d.demandes.push({id:d.n++,type:"conge",emp:3,du:plus(s1,4),au:plus(s1,5),motif:"Mariage de ma sœur",etat:"patron"});
   // un remplacement plausible déjà accepté par un collègue
   D=d;
@@ -210,11 +218,17 @@ function depart(){
     const k=c.length-1,r=remplacants(SEM0,x,j,k)[0];if(r)d.demandes.push({id:d.n++,type:"rempl",emp:x.id,avec:r.id,sem:SEM0,j,h:c[k],etat:"patron"})}
   return d;
 }
+// de : "emp" ou "patron" ; lu : par celui qui reçoit
+function exemples(){const h=n=>Date.now()-n*36e5;return[
+  {emp:2,de:"emp",t:"Bonjour, est-ce que je peux arriver 30 minutes plus tard samedi ?",le:h(26),lu:true},
+  {emp:2,de:"patron",t:"Bonjour, oui c’est bon pour samedi.",le:h(25),lu:false},
+  {emp:3,de:"emp",t:"Bonjour, avez-vous vu ma demande de congé pour le mariage de ma sœur ?",le:h(3),lu:false}]}
 const FERME={"":"Ouvert",midi:"Fermé le midi",soir:"Fermé le soir",tout:"Fermé"};
 let D;
 try{D=JSON.parse(localStorage.getItem(CLE))}catch(e){}
 if(!D)D=depart();
-let role="patron",onglet="planning",sem=SEM0,filtre="",jourVu=indexJour(auj),moi=(D.equipe[1]||D.equipe[0])?.id;
+D.messages??=exemples();
+let ongletE="planning",conv=null,role="patron",onglet="planning",sem=SEM0,filtre="",jourVu=indexJour(auj),moi=(D.equipe[1]||D.equipe[0])?.id;
 const sauve=()=>{try{localStorage.setItem(CLE,JSON.stringify(D))}catch(e){}};
 const nomDe=id=>esc(emp(id)?.nom||"Ancien employé");
 
@@ -251,13 +265,17 @@ function cellule(c,clos){
 function dessine(){
   document.querySelectorAll(".role button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.v==role));
   const cadre=$(".cadre"),y=cadre?.scrollTop,x=cadre?.scrollLeft;
+  // les messages affichés à l’écran deviennent lus
+  const lire=(id,de)=>{let n=0;D.messages.forEach(m=>{if(m.emp==id&&m.de==de&&!m.lu)n=m.lu=true});if(n)sauve()};
+  if(role=="employe"){if(ongletE=="messages")lire(moi,"patron")}else if(onglet=="messages"&&conv)lire(conv,"emp");
   $("#app").innerHTML=role=="employe"?vueEmploye():vuePatron();
   if($(".cadre")){$(".cadre").scrollTop=y||0;$(".cadre").scrollLeft=x||0}
+  const b=$(".bulles");if(b)b.scrollTop=b.scrollHeight;
 }
 function vuePatron(){
   const nb=D.demandes.filter(d=>d.etat=="patron").length;
-  const o=[["planning","Planning"],["demandes","Demandes"],["heures","Heures"],["equipe","Équipe"]].map(([k,t])=>`<button data-a="onglet" data-v="${k}" aria-current="${onglet==k}">${t}${k=="demandes"&&nb?`<span class="nb">${nb}</span>`:""}</button>`).join("");
-  return`<nav class="onglets">${o}</nav>`+({planning:vueGrille,demandes:vueDemandes,heures:vueHeures,equipe:vueEquipe})[onglet]();
+  const o=[["planning","Planning"],["demandes","Demandes"],["messages","Messages"],["heures","Heures"],["equipe","Équipe"]].map(([k,t])=>`<button data-a="onglet" data-v="${k}" aria-current="${onglet==k}">${t}${k=="demandes"?bulleNb(nb):k=="messages"?bulleNb(D.messages.filter(m=>m.de=="emp"&&!m.lu).length):""}</button>`).join("");
+  return`<nav class="onglets">${o}</nav>`+({planning:vueGrille,demandes:vueDemandes,messages:vueMessages,heures:vueHeures,equipe:vueEquipe})[onglet]();
 }
 function vueGrille(){
   const S=D.sem[sem],w=S?.brouillon;
@@ -291,6 +309,21 @@ function vueDemandes(){
   return`<div class="liste"><h2>À traiter</h2>${a.map(d=>`<div class="carte">${texteDemande(d)}<div class="barre"><button class="b p" data-a="rep" data-e="${d.id}" data-v="ok">Accepter</button><button class="b" data-a="rep" data-e="${d.id}" data-v="non">Refuser</button></div></div>`).join("")||'<p>Aucune demande en attente.</p>'}
   ${b.length?`<h2 style="margin-top:20px">Autres demandes</h2>`+b.map(d=>`<div class="carte">${texteDemande(d)}<p><b>${ETATS[d.etat]}</b></p></div>`).join(""):""}</div>`;
 }
+const bulleNb=n=>n?`<span class="nb">${n}</span>`:"";
+const quand=t=>{const d=new Date(t),h=d.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"});return iso(d)==auj?h:fr(iso(d),{day:"numeric",month:"short"})+", "+h};
+const NOTE='<p style="margin-top:14px;color:var(--gris);font-size:13px">Démo : les messages restent sur cet appareil. Change de vue en haut pour voir la réponse arriver.</p>';
+function discussion(id,cote){
+  const l=D.messages.filter(m=>m.emp==id);
+  return`<div class="bulles" tabindex="0" aria-label="Discussion">${l.map(m=>`<div class="bulle ${m.de==cote?"moi":""}">${esc(m.t)}<small>${quand(m.le)}</small></div>`).join("")||'<p>Aucun message. Écris le premier.</p>'}</div>
+  <form class="ecrire" data-f="message" data-e="${id}" data-v="${cote}"><textarea name="t" rows="2" maxlength="1000" required aria-label="Ton message" placeholder="${cote=="emp"?"Écrire au patron":"Répondre"}"></textarea><button class="b p">Envoyer</button></form>`;
+}
+function vueMessages(){
+  const ids=[...new Set(copie(D.messages).reverse().map(m=>m.emp))];
+  if(!ids.length)return'<p>Aucun message pour le moment.</p>'+NOTE;
+  return`<div class="fils ${conv?"ouvert":""}"><div class="cadre">${ids.map(id=>{const l=D.messages.filter(m=>m.emp==id),m=l[l.length-1];
+    return`<button class="fil" data-a="conv" data-v="${id}" aria-current="${id==conv}"><b>${nomDe(id)}</b><small>${quand(m.le)}</small><span>${m.de=="patron"?"Toi : ":""}${esc(m.t)}</span>${bulleNb(l.filter(x=>x.de=="emp"&&!x.lu).length)}</button>`}).join("")}</div>
+  ${conv?`<div class="carte"><button class="b retour" data-a="conv" data-v="">← Tous les messages</button><h2>${nomDe(conv)}</h2><p>${emp(conv)?.poste||""}</p>${discussion(conv,"patron")}</div>`:'<p>Choisis une personne pour lire et répondre.</p>'}</div>`+NOTE;
+}
 function vueHeures(){
   const w=D.sem[sem]?.brouillon,nav=`<div class="barre"><button class="b" data-a="sem" data-v="-7" aria-label="Semaine précédente">←</button><button class="b" data-a="sem" data-v="7" aria-label="Semaine suivante">→</button><h2>${titreSem(sem)}</h2>${w?'<button class="b pousse" data-a="imprimer">Imprimer / PDF</button>':""}</div>`;
   if(!w)return nav+'<div class="cadre vide"><h3>Pas de planning pour cette semaine</h3></div>';
@@ -317,12 +350,14 @@ function vueEmploye(){
   const P=D.sem[sem]?.publie,l=ligne(P,moi);
   const recu=D.demandes.filter(d=>d.etat=="collegue"&&d.avec==moi),mes=D.demandes.filter(d=>d.emp==moi).reverse();
   return`<div class="tel"><label>Connecté en tant que <select data-c="moi">${D.equipe.map(x=>`<option value="${x.id}" ${x.id==moi?"selected":""}>${esc(x.nom)} (${x.poste})</option>`).join("")}</select></label>
+  <nav class="onglets" style="margin:16px 0 0">${[["planning","Mon planning"],["messages","Messages"]].map(([k,t])=>`<button data-a="ongletE" data-v="${k}" aria-current="${ongletE==k}">${t}${k=="messages"?bulleNb(D.messages.filter(m=>m.emp==moi&&m.de=="patron"&&!m.lu).length):""}</button>`).join("")}</nav>
+  ${ongletE=="messages"?`<div class="carte" style="margin-top:14px"><h2>Le patron</h2>${discussion(moi,"emp")}</div>${NOTE}</div>`:`
   <div class="proch">${pr?`Prochain service<strong>${pr.i==0?"Aujourd’hui":pr.i==1?"Demain":JL[indexJour(pr.d)]+" "+fr(pr.d)}, ${court(pr.x)}</strong>${e.poste}`:"Aucun service publié à venir"}</div>
   ${recu.length?`<div class="bloc"><h2>On te demande</h2>${recu.map(d=>`<div class="carte"><h3>Remplacer ${nomDe(d.emp)} ?</h3><p>${JL[d.j]} ${fr(plus(d.sem,d.j))}, ${court(d.h)}</p><div class="barre"><button class="b p" data-a="rep" data-e="${d.id}" data-v="patron">Je prends</button><button class="b" data-a="rep" data-e="${d.id}" data-v="non">Je ne peux pas</button></div></div>`).join("")}</div>`:""}
   <div class="sem"><button class="b" data-a="sem" data-v="-7" aria-label="Semaine précédente">←</button><h3>${titreSem(sem)}</h3><button class="b" data-a="sem" data-v="7" aria-label="Semaine suivante">→</button></div>
   <div class="carte">${P?l.map((c,i)=>`<div class="jour ${plus(sem,i)==auj?"auj":""}"><div><b>${JL[i]}</b>${fr(plus(sem,i),{day:"numeric",month:"short"})}</div><div class="l">${cellule(c,P.ferme?.[i]=="tout")}</div></div>`).join("")+`<p style="padding-top:12px">Total : <b>${hm(l.reduce((n,c)=>n+duree(c),0))}</b></p>`:"<p>Le planning de cette semaine n’est pas encore publié.</p>"}</div>
   <div class="deux"><button class="b" data-a="conge">Demander un congé</button><button class="b" data-a="rempl">Me faire remplacer</button></div>
-  ${mes.length?`<div class="bloc"><h2>Mes demandes</h2>${mes.map(d=>`<div class="carte"><h3>${d.type=="conge"?`Congé du ${fr(d.du)} au ${fr(d.au)}`:`${JL[d.j]} ${fr(plus(d.sem,d.j))}, remplacé par ${nomDe(d.avec)}`}</h3><p>${ETATS[d.etat]}</p></div>`).join("")}</div>`:""}</div>`;
+  ${mes.length?`<div class="bloc"><h2>Mes demandes</h2>${mes.map(d=>`<div class="carte"><h3>${d.type=="conge"?`Congé du ${fr(d.du)} au ${fr(d.au)}`:`${JL[d.j]} ${fr(plus(d.sem,d.j))}, remplacé par ${nomDe(d.avec)}`}</h3><p>${ETATS[d.etat]}</p></div>`).join("")}</div>`:""}</div>`}`;
 }
 
 /* PDF fabriqué dans le navigateur, une page par poste (A4 paysage) */
@@ -396,7 +431,7 @@ function repondre(id,v){
   d.etat=v;sauve();dessine();info(v=="ok"?"Accepté, le planning est à jour.":v=="patron"?"Merci, le responsable doit maintenant valider.":"Demande refusée.");
 }
 const A={
-  role:v=>{role=v;sem=SEM0;dessine();scrollTo(0,0)},onglet:v=>{onglet=v;dessine()},
+  role:v=>{role=v;sem=SEM0;dessine();scrollTo(0,0)},onglet:v=>{onglet=v;conv=null;dessine()},ongletE:v=>{ongletE=v;dessine()},conv:v=>{conv=+v||null;dessine()},
   sem:v=>{sem=plus(sem,+v);dessine()},jour:v=>{jourVu=+v;dessine()},
   cel:(v,e)=>editer(+e,+v),ferme:()=>dlg.close(),rep:(v,e)=>repondre(+e,v),
   alerte:(v,e)=>{const x=emp(e);ouvre(`<form method="dialog"><h2>${esc(x.nom)}</h2>${alertes(sem,x,ligne(D.sem[sem].brouillon,x.id)).map(t=>`<p>${t}</p>`).join("")}<div class="fin"><button class="b p">Fermer</button></div></form>`)},
@@ -423,7 +458,7 @@ const A={
     dlg.querySelector("form").onsubmit=e=>{e.preventDefault();const f=new FormData(e.target),nom=f.get("nom").trim();if(!nom)return erreur("Indique un nom.");
       D.equipe.push({id:Math.max(0,...D.equipe.map(x=>x.id))+1,nom,poste:f.get("poste"),contrat:+f.get("contrat")});sauve();dlg.close();dessine();info(nom+" a été ajouté.")}},
   suppr:(v,e)=>{const x=emp(e);ouvre(`<form><h2>Retirer ${esc(x.nom)} ?</h2><p>Ses services et ses demandes seront aussi retirés.</p>${pied("Retirer")}</form>`);
-    dlg.querySelector("form").onsubmit=ev=>{ev.preventDefault();D.equipe=D.equipe.filter(y=>y!=x);D.demandes=D.demandes.filter(d=>d.emp!=x.id&&d.avec!=x.id);
+    dlg.querySelector("form").onsubmit=ev=>{ev.preventDefault();D.equipe=D.equipe.filter(y=>y!=x);D.demandes=D.demandes.filter(d=>d.emp!=x.id&&d.avec!=x.id);D.messages=D.messages.filter(m=>m.emp!=x.id);
       for(const s in D.sem)for(const w of[D.sem[s].brouillon,D.sem[s].publie])if(w)delete w[x.id];sauve();dlg.close();dessine()}},
   raz:()=>{ouvre(`<form><h2>Remettre à zéro ?</h2><p>Toutes les modifications faites dans la démo seront perdues.</p>${pied("Remettre à zéro")}</form>`);
     dlg.querySelector("form").onsubmit=e=>{e.preventDefault();D=depart();moi=D.equipe[1].id;sauve();dlg.close();onglet="planning";sem=SEM0;dessine()}},
@@ -441,6 +476,9 @@ const A={
       D.demandes.push({id:D.n++,type:"rempl",emp:moi,avec:+a.value,sem,j,h:x,etat:"collegue"});sauve();dlg.close();dessine();info("Demande envoyée à "+emp(a.value).nom+".")}}
 };
 document.addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(b)A[b.dataset.a](b.dataset.v,b.dataset.e)});
+document.addEventListener("submit",e=>{const f=e.target;if(f.dataset.f!="message")return;e.preventDefault();
+  const t=f.elements.t.value.trim();if(!t)return;
+  D.messages.push({emp:+f.dataset.e,de:f.dataset.v,t,le:Date.now(),lu:false});sauve();dessine();$(".ecrire textarea").focus();info("Message envoyé.")});
 document.addEventListener("change",e=>{const t=e.target,c=t.dataset.c;if(!c)return;
   if(c=="filtre"){filtre=t.value;return dessine()}
   if(c=="moi"){moi=+t.value;return dessine()}
